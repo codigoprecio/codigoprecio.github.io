@@ -12,6 +12,23 @@
     gastro: ['Harina 000', 'Aceite girasol', 'Queso cremoso', 'Muzzarella', 'Tomate triturado', 'Azúcar', 'Crema de leche', 'Manteca', 'Huevos', 'Papas']
   };
 
+  // la misma compra en cada súper: [cómo se muestra, qué se busca]
+  var CANASTA = {
+    hogar: [['Leche', 'leche entera 1 l'], ['Aceite', 'aceite girasol 1,5 l'], ['Yerba', 'yerba mate 1 kg'],
+      ['Arroz', 'arroz 1 kg'], ['Fideos', 'fideos spaghetti 500 g'], ['Azúcar', 'azucar 1 kg'],
+      ['Harina', 'harina 000 1 kg'], ['Puré de tomate', 'pure tomate']],
+    gastro: [['Harina', 'harina 000 1 kg'], ['Aceite', 'aceite girasol 1,5 l'], ['Tomate triturado', 'tomate triturado'],
+      ['Azúcar', 'azucar 1 kg'], ['Crema', 'crema de leche'], ['Manteca', 'manteca'], ['Sal', 'sal fina'],
+      ['Arroz', 'arroz 1 kg']]
+  };
+
+  // "San Miguel De Tucuman" -> "San Miguel de Tucuman"
+  function lindo(nombre) {
+    return String(nombre || '').split(' ').map(function (w, i) {
+      return i && /^(de|del|la|las|los|y|el)$/i.test(w) ? w.toLowerCase() : w;
+    }).join(' ');
+  }
+
   function leer(clave, def) {
     try { var v = JSON.parse(localStorage.getItem(clave)); return v == null ? def : v; } catch (e) { return def; }
   }
@@ -92,7 +109,7 @@
       S.zonasIdx = d;
       var f = new Date(d.actualizado + 'T12:00:00');
       document.getElementById('actualizado').textContent =
-        'Precios Claros · ' + f.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+        'Precios de hoy · ' + f.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
       return d;
     });
   }
@@ -233,7 +250,7 @@
         ? '<p class="seccion">' + (q ? 'Lugares encontrados' : 'Ciudades con más comercios') + '</p>' +
           '<div class="hoja">' + filtradas.map(function (x) {
             return '<button type="button" class="lugar" data-accion="ciudad" data-id="' + esc(x.z.id) + '">' +
-              '<span>' + esc(x.nombre) + '</span><span class="chico">' + x.suc + ' sucursales</span></button>';
+              '<span>' + esc(lindo(x.nombre)) + '</span><span class="chico">' + x.suc + ' sucursales</span></button>';
           }).join('') + '</div>'
         : '<p class="bajada">Todavía no hay comercios con precios en ese lugar.</p>');
   }
@@ -259,16 +276,11 @@
         });
       });
       var nombres = Object.keys(cadenas).sort();
-      h += '<div class="portada"><h1 class="titular">' + (gastro() ? 'Comprá los insumos donde salen menos.' : '¿Qué tenés que comprar?') + '</h1>' +
+      h += '<div class="portada"><h1 class="titular">' + (gastro() ? 'Tus insumos,<br>al mejor precio.' : '¿Qué tenés<br>que comprar?') + '</h1>' +
         '<p class="bajada"><strong>' + fmt0.format(S.prods.length) + ' productos</strong> con precio de hoy en ' + nombres.length +
-        ' comercios cerca de ' + esc(S.punto.nombre) + '.</p></div>';
-      if (gastro()) {
-        h += '<div class="franja"><strong>Modo gastronómico</strong>' +
-          '<p>Ordenamos por precio por kilo o litro y sumamos los mayoristas con su precio comprando por bulto.</p></div>';
-      }
-      h += '<p class="seccion">Comercios en tu zona</p><div class="cadenas">' + nombres.map(function (n) {
-        return '<span class="cadena-chip">' + esc(n) + (mayoristas[n] ? ' ' + TAG_MAY : '') + '</span>';
-      }).join('') + '</div>';
+        ' comercios cerca de ' + esc(lindo(S.punto.nombre)) + '.' +
+        (gastro() ? ' Ordenados por precio por kilo o litro, con mayoristas.' : '') + '</p></div>' +
+        '<div id="canasta">' + esqueletoCanasta() + '</div>';
       return h;
     }
     if (!res.length) {
@@ -286,22 +298,82 @@
     var techo = mayor(p.max, p.bulto);
     var dif = techo > desde ? Math.round((techo - desde) / techo * 100) : 0;
     var porKilo = gastro() && pu;
-    var nota = '';
-    if (p.min == null) nota = 'Solo se vende por bulto';
-    else if (p.bulto != null && p.bulto < p.min) nota = gastro() ? 'Precio comprando por bulto' : 'Por bulto sale ' + plata(p.bulto) + ' c/u';
-    var meta = [p.m, 'en ' + p.n + (p.n === 1 ? ' comercio' : ' comercios')];
-    if (porKilo) meta.push('envase ' + plata(desde));
+    var porBulto = p.min == null || (gastro() && p.bulto != null && p.bulto < p.min);
+    var meta = esc((p.m ? p.m + ' · ' : '') + p.n + (p.n === 1 ? ' comercio' : ' comercios')) +
+      (dif >= 5 ? ' · <span class="verde">hasta ' + dif + '% menos</span>' : '');
     return '<button type="button" class="prod" data-accion="ver" data-ean="' + esc(p.ean) + '">' +
       '<span class="prod-info"><span class="prod-nombre">' + esc(p.d) + '</span>' +
-      '<span class="prod-meta">' + esc(meta.filter(Boolean).join(' · ')) + '</span>' +
-      (dif >= 5 ? '<span class="prod-dif"><span class="marca-dif">Hasta ' + dif + '% de diferencia entre comercios</span></span>' : '') +
-      (nota ? '<span class="prod-meta">' + TAG_MAY + ' ' + esc(nota) + '</span>' : '') +
-      '</span>' +
-      '<span class="etq"><span class="etq-desde">desde</span>' +
+      '<span class="prod-meta">' + meta + '</span></span>' +
+      '<span class="etq"><span class="etq-desde">' + (porBulto ? 'por bulto' : 'desde') + '</span>' +
       '<span class="etq-precio num">' + precioHTML(porKilo ? pu.precio : desde) + '</span>' +
       (porKilo ? '<span class="etq-unidad">por ' + pu.unidad + '</span>'
         : (pu ? '<span class="etq-unidad">' + plata(pu.precio) + '/' + pu.unidad + '</span>' : '')) +
       '</span></button>';
+  }
+
+  function esqueletoCanasta() {
+    var r = '';
+    for (var i = 0; i < 5; i++) r += '<div class="rk esq"><span class="rk-pos"></span><span class="rk-nombre"><i></i></span><span class="rk-total"><i></i></span><span class="barra"><i></i></span></div>';
+    return '<div class="canasta"><div class="canasta-cab"><span class="canasta-titulo">La misma compra en cada súper</span>' +
+      '<span class="chico">Comparando…</span></div>' + r + '</div>';
+  }
+
+  // Elige un producto por cada renglón de la canasta: el que más comercios de la zona tienen
+  function elegirCanasta() {
+    return CANASTA[S.modo].map(function (c) {
+      var r = buscar(c[1]).slice(0, 15).sort(function (a, b) { return b.n - a.n; });
+      return r.length ? { etiqueta: c[0], p: r[0] } : null;
+    }).filter(Boolean);
+  }
+
+  function pintarCanasta() {
+    var items = elegirCanasta();
+    var clave = S.activas.join(',') + '|' + S.modo;
+    Promise.all(items.map(function (it) { return ofertas(it.p.ean); })).then(function (todas) {
+      var cont = document.getElementById('canasta');
+      if (!cont || S.activas.join(',') + '|' + S.modo !== clave) return;
+      // precio de cada producto en cada comercio (en Hogar, sin los bultos de mayorista)
+      var cads = {};
+      todas.forEach(function (l, i) {
+        l.forEach(function (o) {
+          if (!gastro() && !sePuede(o, 1)) return;
+          var c = cads[o.cadena] = cads[o.cadena] || { nombre: o.nombre, may: o.mayorista, precios: {} };
+          c.precios[i] = o.precio;
+        });
+      });
+      var ids = Object.keys(cads);
+      // para comparar parejo: los productos que tienen casi todos, y los comercios que tienen todos esos
+      var comunes = items.map(function (_, i) { return i; }).filter(function (i) {
+        return ids.filter(function (k) { return cads[k].precios[i] != null; }).length >= Math.ceil(ids.length * 0.7);
+      });
+      var ranking = ids.filter(function (k) {
+        return comunes.every(function (i) { return cads[k].precios[i] != null; });
+      }).map(function (k) {
+        return { nombre: cads[k].nombre, may: cads[k].may, total: comunes.reduce(function (a, i) { return a + cads[k].precios[i]; }, 0) };
+      }).sort(function (a, b) { return a.total - b.total; });
+      if (comunes.length < 4 || ranking.length < 2) { cont.innerHTML = ''; return; }
+      S.canasta = comunes.map(function (i) { return items[i].p; });
+      var min = ranking[0].total, max = ranking[ranking.length - 1].total;
+      var h = '<div class="canasta"><div class="canasta-cab"><span class="canasta-titulo">La misma compra en cada súper</span>' +
+        '<span class="chico">' + esc(comunes.map(function (i) { return items[i].etiqueta; }).join(', ')) + '. Uno de cada uno.</span></div>' +
+        ranking.map(function (r, i) {
+          var ancho = max > min ? 18 + 82 * (r.total - min) / (max - min) : 100;
+          return '<div class="rk' + (i === 0 ? ' gana' : '') + '"><span class="rk-pos">' + (i + 1) + '</span>' +
+            '<span class="rk-nombre">' + esc(r.nombre) + (r.may ? ' ' + TAG_MAY : '') + '</span>' +
+            '<span class="rk-total num">' + precioHTML(r.total) + '</span>' +
+            '<span class="barra" aria-hidden="true"><i style="width:' + ancho.toFixed(1) + '%"></i></span>' +
+            '<span class="rk-dif">' + (i ? '+' + plata(r.total - min) : 'el más barato') + '</span></div>';
+        }).join('') +
+        '<p class="canasta-pie">Comprando en <b>' + esc(ranking[0].nombre) + '</b> pagás <b class="verde">' + plata(max - min) +
+        ' menos</b> que en ' + esc(ranking[ranking.length - 1].nombre) + ' por lo mismo.</p>' +
+        '<button type="button" class="boton boton-suave" data-accion="canasta">Agregar estos productos a mi ' + palabraLista() + '</button>' +
+        '</div>';
+      cont.innerHTML = h;
+    }).catch(function (e) {
+      console.error(e);
+      var cont = document.getElementById('canasta');
+      if (cont) cont.innerHTML = '';
+    });
   }
 
   function vistaDetalle() {
@@ -481,7 +553,7 @@
     document.querySelectorAll('.modos button').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.modo === S.modo));
     });
-    document.getElementById('zona-nombre').textContent = S.punto ? S.punto.nombre : 'Elegí tu zona';
+    document.getElementById('zona-nombre').textContent = S.punto ? lindo(S.punto.nombre) : 'Elegí tu zona';
     var n = Object.keys(S.lista).filter(function (e) { return S.lista[e].q > 0; }).length;
     document.getElementById('nav-lista').textContent = gastro() ? 'Pedido' : 'Mi lista';
     document.getElementById('nav-cuenta').innerHTML = n ? '<span class="contador">' + n + '</span>' : '';
@@ -512,10 +584,15 @@
         .catch(function (e) { console.error(e); var c = document.getElementById('ofertas'); if (c) c.innerHTML = '<p class="promo">No pudimos cargar los precios.</p>'; });
     }
     if (S.pantalla === 'lista' && S.punto) pintarCarrito();
+    if (S.pantalla === 'inicio' && S.punto && !S.q && !S.cargando && !S.error) pintarCanasta();
+    if (S.animar) {
+      $pantalla.classList.remove('entra'); void $pantalla.offsetWidth; $pantalla.classList.add('entra');
+      S.animar = false;
+    }
   }
 
   function ir(pantalla) {
-    S.pantalla = pantalla; S.foco = false; S.focoZona = false;
+    S.pantalla = pantalla; S.foco = false; S.focoZona = false; S.animar = true;
     render();
     window.scrollTo(0, 0);
   }
@@ -557,7 +634,13 @@
     } else if (a === 'chip') {
       S.q = b.dataset.q; S.foco = false; render();
     } else if (a === 'ver') {
-      S.ean = b.dataset.ean; S.pantalla = 'detalle'; render(); window.scrollTo(0, 0);
+      S.ean = b.dataset.ean; S.pantalla = 'detalle'; S.animar = true; render(); window.scrollTo(0, 0);
+    } else if (a === 'canasta') {
+      (S.canasta || []).forEach(function (p) {
+        if (!S.lista[p.ean]) S.lista[p.ean] = { q: 1, d: p.d };
+      });
+      guardar('cp.lista', S.lista);
+      ir('lista');
     } else if (a === 'volver') {
       ir('inicio');
     } else if (a === 'agregar') {

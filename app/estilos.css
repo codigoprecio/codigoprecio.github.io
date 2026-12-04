@@ -31,12 +31,12 @@ a { color: var(--tinta); }
 .top { position: sticky; top: 0; z-index: 5; background: rgba(247, 247, 244, 0.86); -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px); padding: 16px 24px 14px; display: flex; flex-direction: column; gap: 16px; transition: box-shadow .2s; }
 .top.con-sombra { box-shadow: 0 1px 0 var(--linea); }
 .marca-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.marca { display: flex; align-items: center; gap: 10px; flex: none; }
 .logo { width: 28px; height: 28px; flex: none; }
 .marca-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .nombre { font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: -0.02em; white-space: nowrap; }
 .sub { font-size: 11.5px; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.zona-btn { background: transparent; border: 0; min-height: 44px; padding: 0 2px 0 8px; display: flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 500; color: var(--tinta-2); max-width: 52%; min-width: 0; }
+.zona-btn { background: transparent; border: 0; min-height: 44px; padding: 0 2px 0 8px; display: flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 500; color: var(--tinta-2); flex: 1; justify-content: flex-end; min-width: 0; }
 .zona-btn svg { color: var(--gris); flex: none; }
 .zona-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -51,7 +51,8 @@ a { color: var(--tinta); }
 .nav button { background: transparent; border: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--gris-2); }
 .nav button svg { stroke-width: 1.8; }
 .nav button[aria-current="page"] { color: var(--tinta); }
-.contador { display: inline-flex; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--verde); color: #fff; font-size: 10px; font-weight: 600; align-items: center; justify-content: center; margin-left: 4px; vertical-align: 1px; }
+.contador { position: absolute; top: 5px; left: calc(50% + 6px); display: inline-flex; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 10.5px; font-weight: 600; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--blanco); }
+.nav button { position: relative; }
 
 /* ---------- textos ---------- */
 .titular { margin: 0; font-family: var(--display); font-weight: 600; font-size: 32px; line-height: 1.08; letter-spacing: -0.035em; }
@@ -68,7 +69,7 @@ p { margin: 0; }
 
 /* ---------- buscador ---------- */
 .buscador { display: flex; align-items: center; gap: 10px; background: var(--blanco); border-radius: 14px; padding: 0 16px; height: 52px; box-shadow: var(--sombra); color: var(--gris); transition: box-shadow .15s; }
-.buscador:focus-within { box-shadow: 0 0 0 1px var(--tinta), var(--sombra); }
+.buscador:focus-within { box-shadow: 0 0 0 1.5px var(--verde), 0 0 0 5px var(--verde-suave), var(--sombra); }
 .buscador input { flex: 1; border: 0; outline: none; font-size: 16px; background: transparent; color: var(--tinta); min-width: 0; }
 .buscador input::placeholder { color: var(--gris-2); }
 .buscador input::-webkit-search-cancel-button { opacity: .5; }
@@ -89,7 +90,7 @@ p { margin: 0; }
 .prod + .prod::before, .renglon + .renglon::before, .lugar + .lugar::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 1px; background: var(--linea); }
 .prod:hover { background: #FBFBF9; }
 .prod-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.prod-nombre { font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: -0.005em; }
+.prod-nombre { font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: -0.005em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .prod-meta { font-size: 12.5px; color: var(--gris); }
 .prod-dif { font-size: 12.5px; color: var(--verde); font-weight: 500; margin-top: 2px; }
 .marca-dif { background: none; }
@@ -164,6 +165,39 @@ p { margin: 0; }
 .cantidad button { width: 36px; height: 36px; border: 0; background: transparent; font-size: 18px; color: var(--tinta-2); border-radius: 10px; }
 .cantidad button:hover { background: var(--linea); }
 .cantidad span { min-width: 20px; text-align: center; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ---------- canasta: la misma compra en cada súper ---------- */
+.canasta { background: var(--blanco); border-radius: var(--r); padding: 22px 20px 20px; box-shadow: var(--sombra); display: flex; flex-direction: column; }
+.canasta-cab { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.canasta-titulo { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: -0.025em; }
+.rk { display: grid; grid-template-columns: 18px minmax(0, 1fr) 104px; column-gap: 12px; row-gap: 7px; padding: 13px 0; position: relative; align-items: baseline; }
+.rk + .rk::before { content: ""; position: absolute; top: 0; left: 30px; right: 0; height: 1px; background: var(--linea); }
+.rk-pos { grid-row: span 2; font-size: 12.5px; font-weight: 600; color: var(--gris-2); font-variant-numeric: tabular-nums; }
+.rk.gana .rk-pos { color: var(--verde); }
+.rk-nombre { font-size: 15px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-total { font-size: 17px; text-align: right; }
+.rk .barra { grid-column: 2; margin-top: 0; align-self: center; }
+.rk-dif { font-size: 12px; color: var(--gris); text-align: right; font-variant-numeric: tabular-nums; }
+.rk.gana .rk-dif { color: var(--verde); font-weight: 500; }
+.rk.gana .barra i { background: var(--verde); }
+.canasta-pie { font-size: 14px; color: var(--gris); line-height: 1.55; border-top: 1px solid var(--linea); padding-top: 16px; margin: 6px 0 16px; }
+.canasta-pie b { color: var(--tinta); font-weight: 600; }
+.canasta-pie b.verde { color: var(--verde); }
+.verde { color: var(--verde); }
+.boton-suave { background: var(--suave); color: var(--tinta); }
+.boton-suave:hover { background: var(--linea); }
+.esq i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--suave) 0%, #F7F6F2 50%, var(--suave) 100%); background-size: 200% 100%; animation: brillo 1.2s ease-in-out infinite; }
+.esq .rk-nombre i { width: 60%; }
+.esq .rk-total i { width: 64px; }
+@keyframes brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- movimiento ---------- */
+.pantalla.entra > * { animation: entrar .28s cubic-bezier(.2, .7, .2, 1) both; }
+.pantalla.entra > *:nth-child(2) { animation-delay: .03s; }
+.pantalla.entra > *:nth-child(3) { animation-delay: .06s; }
+.pantalla.entra > *:nth-child(n+4) { animation-delay: .09s; }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .pantalla.entra > *, .esq i { animation: none; } }
 
 /* ---------- varios ---------- */
 .lugar { position: relative; width: 100%; text-align: left; background: transparent; border: 0; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }

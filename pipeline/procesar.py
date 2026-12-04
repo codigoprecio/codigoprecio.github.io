@@ -94,10 +94,17 @@ UNIDADES = {"grm": "g", "gr": "g", "grs": "g", "kgm": "kg", "kg": "kg", "kgs": "
             "lts": "L", "cmq": "ml", "cc": "ml", "ml": "ml", "mlt": "ml", "unid": "u", "un": "u", "uni": "u"}
 
 
+# palabras de envase que usan las cadenas en sus sistemas y no le dicen nada a la gente
+ENVASES = {"bot", "bot.", "paq", "paq.", "pet", "bsa", "bsa.", "sch", "sch.", "lat", "lat.", "cja", "cja.", "bdj",
+           "pou", "doy", "dp", "dpk", "env", "env.", "fco", "fco.", "pot", "pot.", "tbo", "bl", "est", "est.",
+           "x", "c/u", "lv", "brik", "tpk", "bidon", "sachet", "vit", "vitam"}
+
+
 def descripcion(s):
-    """'ACEITE GIRASOL COCINERO BOT 1,5 LTR' -> 'Aceite Girasol Cocinero Bot 1,5 L'."""
+    """'LECHE ENTERA LA SERENISIMA LV VIT A/C/D BOT 1 LTR' -> 'Leche Entera La Serenisima A/C/D 1 L'."""
     palabras = titulo(s).split(" ")
-    return " ".join(UNIDADES.get(p.lower(), p) for p in palabras)
+    palabras = [UNIDADES.get(p.lower(), p) for p in palabras if p.lower() not in ENVASES]
+    return " ".join(palabras)
 
 
 def leer_csv(z, nombre):
