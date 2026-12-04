@@ -495,22 +495,33 @@
       }
       var vals = pts.map(function (x) { return x[1]; });
       var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
-      var W = 320, H = 96, pad = 6;
-      var x = function (d) { return pad + (W - 2 * pad) * (d - pts[0][0]) / Math.max(1, pts[pts.length - 1][0] - pts[0][0]); };
-      var y = function (v) { return hi === lo ? H / 2 : pad + (H - 2 * pad) * (1 - (v - lo) / (hi - lo)); };
-      // escalones: el precio sigue igual hasta el día que cambia
-      var dPath = '';
+      var margen = hi > lo ? (hi - lo) * 0.35 : lo * 0.05;
+      var y0 = lo - margen, y1 = hi + margen;
+      var W = 320, H = 110, pad = 8;
+      var d0 = pts[0][0], d1 = pts[pts.length - 1][0];
+      var x = function (d) { return pad + (W - 2 * pad) * (d - d0) / Math.max(1, d1 - d0); };
+      var y = function (v) { return H - pad - (H - 2 * pad) * (v - y0) / (y1 - y0); };
+      // escalones: el precio sigue igual hasta el día que cambia (el cambio se dibuja en diagonal corta)
+      var dPath = '', prev = null;
       pts.forEach(function (q, i) {
-        dPath += (i ? ' H' + x(q[0]).toFixed(1) + ' V' : 'M' + x(q[0]).toFixed(1) + ' ') + y(q[1]).toFixed(1);
+        var xx = x(q[0]), yy = y(q[1]);
+        if (!i) dPath = 'M' + xx.toFixed(1) + ' ' + yy.toFixed(1);
+        else if (q[1] !== prev[1]) dPath += ' L' + (xx - Math.min(10, (xx - x(prev[0])) * 0.6)).toFixed(1) + ' ' + y(prev[1]).toFixed(1) + ' L' + xx.toFixed(1) + ' ' + yy.toFixed(1);
+        else dPath += ' L' + xx.toFixed(1) + ' ' + yy.toFixed(1);
+        prev = q;
       });
+      var area = dPath + ' L' + x(d1).toFixed(1) + ' ' + H + ' L' + x(d0).toFixed(1) + ' ' + H + ' Z';
+      var fin = pts[pts.length - 1], baja = fin[1] < pts[0][1];
       var primero = pts[0][1], ultimo = pts[pts.length - 1][1];
       var v = pct(primero, ultimo);
       var frase = !v ? 'No cambió desde el ' + fechaCorta(pts[0][0]) + '.'
         : (v < 0 ? 'Bajó ' : 'Subió ') + Math.abs(v) + '% desde el ' + fechaCorta(pts[0][0]) + ' (' + plata(primero) + ' → ' + plata(ultimo) + ').';
       cont.innerHTML = titulo + '<div class="bloque grafico">' +
         '<p class="grafico-frase' + (v < 0 ? ' verde' : '') + '">' + frase + '</p>' +
-        '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="grafico-svg" aria-hidden="true">' +
-        '<path d="' + dPath + '" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+        '<div class="grafico-caja"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="grafico-svg" aria-hidden="true">' +
+        '<path d="' + area + '" class="grafico-area' + (baja ? ' baja' : '') + '"/>' +
+        '<path d="' + dPath + '" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+        '<span class="grafico-punto' + (baja ? ' baja' : '') + '" style="left:' + (x(d1) / W * 100).toFixed(2) + '%;top:' + (y(fin[1]) / H * 100).toFixed(2) + '%"></span></div>' +
         '<div class="grafico-pie"><span>' + fechaCorta(pts[0][0]) + '</span><span>' + plata(lo) + ' – ' + plata(hi) + '</span><span>hoy</span></div>' +
         '<p class="fuente">Precio de lista más bajo entre los súper de tu zona, sin promociones.</p></div>';
     });

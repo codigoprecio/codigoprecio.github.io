@@ -369,7 +369,7 @@ def main():
         por_par[(ean, cad)].append(li)
     hoy = defaultdict(dict)
     for (ean, cad), xs in por_par.items():
-        hoy[ean][cad] = entero(mediana(xs))
+        hoy[ean][cad] = int(round(mediana(xs)))
     with open(os.path.join(salida, "hoy.json"), "w", encoding="utf-8") as f:
         json.dump({"fecha": actualizado, "cadenas": cadenas,
                    "productos": {e: [prods[e]["d"], prods[e]["m"]] for e in hoy if e in prods},
