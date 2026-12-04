@@ -875,7 +875,15 @@
     }
   });
 
-  /* ---------- arranque ---------- */
+  /* ---------- arranque ----------
+     Se puede abrir directo en una búsqueda desde otras apps:
+     ?q=harina&modo=gastro (modo: hogar o gastro) */
+  (function () {
+    var u = new URLSearchParams(location.search);
+    if (u.get('modo') === 'gastro' || u.get('modo') === 'hogar') { S.modo = u.get('modo'); guardar('cp.modo', S.modo); }
+    if (u.get('q')) S.q = u.get('q').slice(0, 60);
+    if (u.get('q') || u.get('modo')) history.replaceState(null, '', location.pathname);
+  })();
   cargarIndiceZonas().then(function () {
     if (S.punto) return activarZonas(zonasCerca(S.punto));
     render();
