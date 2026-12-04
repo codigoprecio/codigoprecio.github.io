@@ -34,3 +34,12 @@ código de barras en los catálogos web de Carrefour y Jumbo (50 códigos por co
 `datos/fotos/p<n>.json`. Lo ya buscado queda en `fotos/memoria.json`, así cada día solo se buscan
 los productos nuevos. Hoy tiene foto el 54% de todos los productos, el 83% de los que están en
 más de 100 zonas y el 99% de los más comunes.
+
+## Historia de precios y avisos
+
+`procesar.py` también deja `hoy.json`: el precio de lista de cada producto en cada cadena de súper
+(la mediana entre zonas). `pipeline/historia.py hoy.json <historia> [<datos del sitio>]` lo suma a la
+historia (rama `historia` del repositorio: solo los días en que cambió cada precio, últimos 120 días)
+y publica `datos/historia/p<n>.json` (gráfico de cada producto) y `datos/movimientos.json` (lo que
+subió y bajó en la semana, para la pantalla de Avisos). Para arrancar con historia, correr el robot a
+mano con "sembrar" tildado: carga los 6 días anteriores que todavía publica el gobierno.

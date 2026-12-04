@@ -1,7 +1,11 @@
 """Código Precio: baja el último archivo de Precios Claros (súper) y de SEPA Mayorista.
 
 Uso:
-    python3 -I pipeline/bajar.py <carpeta de trabajo>
+    python3 -I pipeline/bajar.py <carpeta de trabajo> [n]
+
+n: 0 (o nada) es el archivo más nuevo; 1 el del día anterior, y así hasta 6
+(el gobierno deja publicados los últimos 7 días). Con n > 0 baja solo el de súper:
+sirve para armar la historia de precios de los días pasados.
 
 Deja los zip de cada cadena en <carpeta>/sepa y <carpeta>/mayorista, listos para procesar.py.
 El servidor del gobierno es lento, corta seguido y no deja retomar una descarga:
@@ -23,8 +27,8 @@ INTENTOS = int(os.environ.get("INTENTOS", "6"))
 AGENTE = "codigo-precio/1.0 (comparador de precios)"
 
 
-def ultimo_recurso(dataset):
-    """El recurso de día de la semana actualizado más recientemente."""
+def ultimo_recurso(dataset, n=0):
+    """El recurso de día de la semana actualizado más recientemente (o el n-ésimo hacia atrás)."""
     for intento in range(5):
         try:
             r = subprocess.run(["curl", "-sSL", "--max-time", "90", "-A", AGENTE, API + dataset],
@@ -38,7 +42,7 @@ def ultimo_recurso(dataset):
         raise SystemExit(f"No se pudo leer el catálogo de {dataset}")
     dias = [r for r in datos["resources"] if r["name"].strip().lower() in DIAS and r["url"].endswith(".zip")]
     dias.sort(key=lambda r: r.get("last_modified") or r.get("created") or "", reverse=True)
-    r = dias[0]
+    r = dias[n]
     return r["url"], int(r.get("size") or 0), r.get("last_modified")
 
 
@@ -93,14 +97,17 @@ def extraer(zip_grande, carpeta):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__)
         sys.exit(1)
     trabajo = sys.argv[1]
+    n = int(sys.argv[2]) if len(sys.argv) == 3 else 0
     os.makedirs(trabajo, exist_ok=True)
     resumen = {}
     for nombre, dataset in DATASETS.items():
-        url, tamano, fecha = ultimo_recurso(dataset)
+        if n and nombre != "sepa":
+            continue
+        url, tamano, fecha = ultimo_recurso(dataset, n)
         print(f"{nombre}: archivo del {fecha} ({tamano / 1e6:.0f} MB)")
         destino = os.path.join(trabajo, f"{nombre}.zip")
         entero = bajar(url, destino, tamano)

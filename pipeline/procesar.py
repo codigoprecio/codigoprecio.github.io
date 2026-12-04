@@ -307,7 +307,11 @@ def main():
     if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(1)
-    salida, entradas = sys.argv[1], sys.argv[2:]
+    args = sys.argv[1:]
+    # --solo-hoy: no escribe las zonas, solo hoy.json (para armar la historia de días pasados)
+    solo_hoy = "--solo-hoy" in args
+    args = [a for a in args if a != "--solo-hoy"]
+    salida, entradas = args[0], args[1:]
     t0 = time.time()
     os.makedirs(os.path.join(salida, "zonas"), exist_ok=True)
     db_path = os.path.join(salida, "trabajo.sqlite")
@@ -355,9 +359,28 @@ def main():
         db.executemany("DELETE FROM precios WHERE cadena=?", [(c,) for c in rotas])
         db.commit()
     descartados = 0
+    actualizado = os.environ.get("FECHA") or time.strftime("%Y-%m-%d")
+
+    # Precio de lista de cada producto en cada cadena de súper (la mediana entre zonas):
+    # es lo que se guarda día a día para ver qué subió y qué bajó.
+    print("Armando precios del día por cadena…")
+    por_par = defaultdict(list)
+    for ean, cad, li in db.execute("SELECT ean, cadena, lista FROM precios WHERE bulto=0 AND lista>0"):
+        por_par[(ean, cad)].append(li)
+    hoy = defaultdict(dict)
+    for (ean, cad), xs in por_par.items():
+        hoy[ean][cad] = entero(mediana(xs))
+    with open(os.path.join(salida, "hoy.json"), "w", encoding="utf-8") as f:
+        json.dump({"fecha": actualizado, "cadenas": cadenas,
+                   "productos": {e: [prods[e]["d"], prods[e]["m"]] for e in hoy if e in prods},
+                   "precios": hoy}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"  {len(por_par):,} precios de {len(hoy):,} productos")
+    if solo_hoy:
+        db.close()
+        os.remove(db_path)
+        return
 
     print("Escribiendo zonas…")
-    actualizado = time.strftime("%Y-%m-%d")
     celdas = [r[0] for r in db.execute("SELECT DISTINCT celda FROM precios")]
     suc_por_celda = defaultdict(dict)
     for sid, s in sucursales.items():

@@ -6,9 +6,14 @@ on:
   schedule:
     - cron: "40 17 * * *"   # 14:40 de Argentina, cuando el gobierno ya subió el archivo del día
   workflow_dispatch:         # botón para correrlo a mano
+    inputs:
+      sembrar:
+        description: "Cargar antes los 6 días anteriores que publica el gobierno (para arrancar la historia)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write            # para guardar la historia de precios en la rama "historia"
   pages: write
   id-token: write
 
@@ -30,11 +35,49 @@ jobs:
       - name: Herramienta para leer zips cortados
         run: sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools
 
+      - name: Traer la historia de precios
+        run: |
+          mkdir -p historia
+          if git fetch --depth 1 origin historia; then
+            git archive FETCH_HEAD | tar -x -C historia
+          fi
+          ls historia | head -3
+
+      - name: Cargar los días anteriores
+        if: ${{ inputs.sembrar }}
+        run: |
+          for n in 6 5 4 3 2 1; do
+            rm -rf pasado
+            if python3 -I pipeline/bajar.py pasado $n; then
+              export FECHA=$(python3 -c "import json;print(json.load(open('pasado/resumen.json'))['sepa']['fecha'][:10])")
+              python3 -I pipeline/procesar.py --solo-hoy pasado/salida pasado/sepa
+              python3 -I pipeline/historia.py pasado/salida/hoy.json historia
+            fi
+          done
+          rm -rf pasado
+
       - name: Bajar precios (súper y mayoristas)
         run: python3 -I pipeline/bajar.py trabajo
 
       - name: Ordenar precios por zona
-        run: python3 -I pipeline/procesar.py sitio/datos trabajo/sepa trabajo/mayorista
+        run: |
+          export FECHA=$(python3 -c "import json;print(json.load(open('trabajo/resumen.json'))['sepa']['fecha'][:10])")
+          python3 -I pipeline/procesar.py sitio/datos trabajo/sepa trabajo/mayorista
+          mv sitio/datos/hoy.json trabajo/hoy.json
+
+      - name: Sumar el día a la historia
+        run: python3 -I pipeline/historia.py trabajo/hoy.json historia sitio/datos
+
+      - name: Guardar la historia
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd historia
+          git init -q -b historia
+          git add -A
+          git -c user.name="Robot Código Precio" -c user.email="robot@codigoprecio.local" commit -q -m "Historia al $(date +%F)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" historia
 
       # Memoria de fotos ya buscadas: cada día solo se buscan los productos nuevos.
       - uses: actions/cache@v4

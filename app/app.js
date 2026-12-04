@@ -41,6 +41,8 @@
     q: '',
     punto: leer('cp.punto', null),
     lista: leer('cp.lista', {}),
+    sigo: leer('cp.sigo', {}),          // productos que la persona sigue: { código: { d, precio, fecha } }
+    avisosTab: 'baja',
     zonasIdx: null,
     activas: [],
     indices: {},
@@ -126,6 +128,49 @@
         el.appendChild(img);
       });
     });
+  }
+
+  /* ---------- historia de precios y avisos ----------
+     movimientos.json: lo que cambió en la última semana, por cadena: mov = [código, cadena, antes, ahora, día]
+     historia/p<n>.json: { código: { cadena: [[día, precio], ...] } } (solo los días en que cambió) */
+  var CERO = Date.UTC(2026, 0, 1);
+  function diaDe(f) { return Math.round((Date.parse(f + 'T00:00:00Z') - CERO) / 864e5); }
+  function fechaCorta(dia) {
+    return new Date(CERO + dia * 864e5).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+  }
+  var movP = null, histBaldes = {};
+  function cargarMov() {
+    return movP || (movP = getJSON(DATOS + 'movimientos.json').catch(function () { return null; }));
+  }
+  function cargarHist(ean) {
+    var b = balde(ean, 32);
+    return histBaldes[b] || (histBaldes[b] = getJSON(DATOS + 'historia/p' + b + '.json').catch(function () { return {}; }));
+  }
+  function precioEn(serie, dia) {
+    var p = null;
+    for (var i = 0; i < serie.length && serie[i][0] <= dia; i++) p = serie[i][1];
+    return p;
+  }
+  function cadenasZona() {
+    var c = {};
+    S.activas.forEach(function (id) {
+      var cs = S.indices[id].cadenas;
+      Object.keys(cs).forEach(function (k) { c[k] = cs[k]; });
+    });
+    return c;
+  }
+  // precio más barato hoy en la zona (lo que se compara contra el día en que lo empezó a seguir)
+  function precioHoy(ean) { var p = S.porEan[ean]; return p ? (p.min != null ? p.min : p.bulto) : null; }
+  function bajaron() {
+    return Object.keys(S.sigo).filter(function (e) {
+      var h = precioHoy(e); return h != null && h < S.sigo[e].precio;
+    }).length;
+  }
+  function pct(antes, ahora) { return Math.round((ahora - antes) / antes * 100); }
+  function cambioHTML(antes, ahora) {
+    var v = pct(antes, ahora);
+    if (!v) return '<span class="cambio">igual</span>';
+    return '<span class="cambio ' + (v < 0 ? 'baja' : 'sube') + '">' + (v < 0 ? '−' : '+') + Math.abs(v) + '%</span>';
   }
 
   var gastro = function () { return S.modo === 'gastro'; };
@@ -245,6 +290,7 @@
 
   /* ---------- pantallas ---------- */
   var ICONO_BUSCAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  var ICONO_CAMPANA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
   var ICONO_PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>';
   var TAG_MAY = '<span class="tag-may">Mayorista</span>';
 
@@ -414,9 +460,60 @@
       foto(p.ean, 'foto-grande') + '<div class="ficha"><h1 class="titulo-2">' + esc(p.d) + '</h1>' +
       '<span class="chico">' + esc([p.m, 'código ' + p.ean].filter(Boolean).join(' · ')) + '</span></div>' +
       '<div id="ofertas"><div class="cargando">Buscando precios…</div></div>' +
+      '<div id="historia"></div>' +
       '<button type="button" class="boton boton-negro" data-accion="agregar" data-ean="' + esc(p.ean) + '">' +
       (enLista ? 'Agregar otro a tu ' : 'Agregar a tu ') + palabraLista() + '</button>' +
+      '<button type="button" class="boton boton-borde' + (S.sigo[p.ean] ? ' siguiendo' : '') + '" data-accion="seguir" data-ean="' + esc(p.ean) + '">' +
+      ICONO_CAMPANA + (S.sigo[p.ean] ? 'Te avisamos si cambia · dejar de seguir' : 'Avisame si baja o sube') + '</button>' +
       (enLista ? '<p class="ok">Tenés ' + enLista + ' en tu ' + palabraLista() + '</p>' : '');
+  }
+
+  // Gráfico: el precio de lista más barato entre los súper de la zona, día por día
+  function pintarHistoria(p, lista) {
+    var cont = document.getElementById('historia');
+    if (!cont) return;
+    var cads = {};
+    lista.forEach(function (o) { if (!o.bulto) cads[o.cadena] = o.nombre; });
+    Promise.all([cargarHist(p.ean), cargarMov()]).then(function (r) {
+      var h = r[0][p.ean] || {}, mov = r[1];
+      if (!mov || !document.getElementById('historia') || S.ean !== p.ean) return;
+      var hoy = diaDe(mov.fecha);
+      var series = Object.keys(cads).filter(function (c) { return h[c]; }).map(function (c) { return h[c]; });
+      if (!series.length) { cont.innerHTML = ''; return; }
+      var desde = Math.max(hoy - 59, Math.min.apply(null, series.map(function (s) { return s[0][0]; })));
+      var pts = [];
+      for (var d = desde; d <= hoy; d++) {
+        var m = null;
+        series.forEach(function (s) { var v = precioEn(s, d); if (v != null) m = m == null ? v : Math.min(m, v); });
+        if (m != null) pts.push([d, m]);
+      }
+      var titulo = '<p class="seccion">Cómo se movió el precio</p>';
+      if (pts.length < 2 || mov.dias < 2) {
+        cont.innerHTML = titulo + '<div class="bloque grafico-vacio"><p class="bajada">Empezamos a guardar los precios el ' + fechaCorta(desde) +
+          '. En unos días vas a ver acá si sube o baja.</p></div>';
+        return;
+      }
+      var vals = pts.map(function (x) { return x[1]; });
+      var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+      var W = 320, H = 96, pad = 6;
+      var x = function (d) { return pad + (W - 2 * pad) * (d - pts[0][0]) / Math.max(1, pts[pts.length - 1][0] - pts[0][0]); };
+      var y = function (v) { return hi === lo ? H / 2 : pad + (H - 2 * pad) * (1 - (v - lo) / (hi - lo)); };
+      // escalones: el precio sigue igual hasta el día que cambia
+      var dPath = '';
+      pts.forEach(function (q, i) {
+        dPath += (i ? ' H' + x(q[0]).toFixed(1) + ' V' : 'M' + x(q[0]).toFixed(1) + ' ') + y(q[1]).toFixed(1);
+      });
+      var primero = pts[0][1], ultimo = pts[pts.length - 1][1];
+      var v = pct(primero, ultimo);
+      var frase = !v ? 'No cambió desde el ' + fechaCorta(pts[0][0]) + '.'
+        : (v < 0 ? 'Bajó ' : 'Subió ') + Math.abs(v) + '% desde el ' + fechaCorta(pts[0][0]) + ' (' + plata(primero) + ' → ' + plata(ultimo) + ').';
+      cont.innerHTML = titulo + '<div class="bloque grafico">' +
+        '<p class="grafico-frase' + (v < 0 ? ' verde' : '') + '">' + frase + '</p>' +
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="grafico-svg" aria-hidden="true">' +
+        '<path d="' + dPath + '" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' +
+        '<div class="grafico-pie"><span>' + fechaCorta(pts[0][0]) + '</span><span>' + plata(lo) + ' – ' + plata(hi) + '</span><span>hoy</span></div>' +
+        '<p class="fuente">Precio de lista más bajo entre los súper de tu zona, sin promociones.</p></div>';
+    });
   }
 
   function dondeTexto(o) {
@@ -564,22 +661,74 @@
   }
 
   function vistaAvisos() {
-    var h = '<h1 class="titular">Avisos</h1>' +
-      '<div class="bloque"><span class="pronto">Próximamente</span><strong>Si sube o baja algo de tu ' + palabraLista() + '</strong>' +
-      '<p class="bajada">Cuando juntemos varios días de precios, te avisamos apenas cambie algo que comprás.</p></div>' +
-      '<div class="bloque"><span class="pronto">Próximamente</span><strong>Sacale foto a un precio</strong>' +
-      '<p class="bajada">Para sumar almacenes, verdulerías y mayoristas que no informan a Precios Claros.</p></div>';
+    var h = '<h1 class="titular">Avisos</h1>';
+    var sig = Object.keys(S.sigo);
+    h += '<p class="seccion">Lo que seguís' + (sig.length ? ' · ' + sig.length : '') + '</p>';
+    if (!sig.length) {
+      h += '<div class="bloque"><p class="bajada">Entrá a un producto y tocá <b>Avisame si baja o sube</b>. Acá vas a ver cuánto cambió desde ese día.</p></div>';
+    } else {
+      h += '<div class="hoja">' + sig.map(function (e) {
+        var it = S.sigo[e], ahora = precioHoy(e);
+        var meta = ahora == null ? 'Sin precio hoy en tu zona'
+          : 'Desde el ' + fechaCorta(diaDe(it.fecha)) + ' · antes ' + plata(it.precio);
+        return '<button type="button" class="prod" data-accion="ver" data-ean="' + esc(e) + '">' + foto(e) +
+          '<span class="prod-info"><span class="prod-nombre">' + esc(it.d) + '</span><span class="prod-meta">' + esc(meta) + '</span></span>' +
+          '<span class="etq"><span class="etq-precio num">' + (ahora != null ? precioHTML(ahora) : '—') + '</span>' +
+          (ahora != null ? cambioHTML(it.precio, ahora) : '') + '</span></button>';
+      }).join('') + '</div>';
+    }
+    h += '<div id="movimientos"><div class="cargando">Buscando qué cambió…</div></div>';
     if (gastro()) {
       h += '<div class="franja"><strong>Plan Gastronómico · [PRECIO DEL ABONO] por mes</strong>' +
         '<p>Pedido semanal con la compra más barata, precios de mayoristas, aviso apenas sube un insumo y cuánto ahorraste en el mes.</p></div>';
     }
-    h += '<p class="fuente">Fuente: Sistema Electrónico de Publicidad de Precios Argentinos (SEPA · Precios Claros), Secretaría de Comercio. Los precios los informan los comercios y pueden cambiar en el local.</p>';
+    h += '<p class="fuente">Los cambios se calculan con el precio de lista que cada cadena informa a Precios Claros (SEPA, Secretaría de Comercio), sin promociones. Se actualiza todos los días.</p>';
     return h;
+  }
+
+  function pintarMovimientos() {
+    cargarMov().then(function (mov) {
+      var cont = document.getElementById('movimientos');
+      if (!cont || S.pantalla !== 'avisos') return;
+      if (!mov || !mov.mov.length || mov.dias < 2) {
+        cont.innerHTML = '<p class="seccion">Qué cambió cerca tuyo</p><div class="bloque"><p class="bajada">Empezamos a guardar los precios de cada día' +
+          (mov ? ' el ' + fechaCorta(diaDe(mov.desde)) : '') + '. Desde mañana vas a ver acá qué subió y qué bajó en los súper de tu zona.</p></div>';
+        return;
+      }
+      var cz = cadenasZona(), baja = S.avisosTab === 'baja';
+      var mejor = {};
+      mov.mov.forEach(function (m) {
+        if (!cz[m[1]] || !S.porEan[m[0]]) return;
+        var v = (m[3] - m[2]) / m[2];
+        if (baja ? v >= 0 : v <= 0) return;
+        if (!mejor[m[0]] || Math.abs(v) > Math.abs(mejor[m[0]].v)) mejor[m[0]] = { m: m, v: v };
+      });
+      var filas = Object.keys(mejor).map(function (e) { return mejor[e]; })
+        .sort(function (a, b) { return (S.porEan[b.m[0]].n - S.porEan[a.m[0]].n) || (Math.abs(b.v) - Math.abs(a.v)); })
+        .slice(0, 40);
+      var h = '<div class="mov-cab"><p class="seccion" style="margin:0">Qué cambió cerca tuyo</p><span class="chico">desde el ' + fechaCorta(diaDe(mov.desde)) + '</span></div>' +
+        '<div class="modos modos-chicos" role="group" aria-label="Bajas o subas">' +
+        '<button type="button" data-accion="tab-avisos" data-tab="baja" aria-pressed="' + baja + '">Bajaron</button>' +
+        '<button type="button" data-accion="tab-avisos" data-tab="sube" aria-pressed="' + !baja + '">Subieron</button></div>';
+      if (!filas.length) {
+        h += '<div class="bloque"><p class="bajada">' + (baja ? 'Esta semana no bajó nada en los súper de tu zona.' : 'Esta semana no subió nada en los súper de tu zona.') + '</p></div>';
+      } else {
+        h += '<div class="hoja">' + filas.map(function (f) {
+          var m = f.m, p = S.porEan[m[0]];
+          return '<button type="button" class="prod" data-accion="ver" data-ean="' + esc(m[0]) + '">' + foto(m[0]) +
+            '<span class="prod-info"><span class="prod-nombre">' + esc(p.d) + '</span>' +
+            '<span class="prod-meta">' + esc(cz[m[1]]) + ' · antes ' + plata(m[2]) + '</span></span>' +
+            '<span class="etq"><span class="etq-precio num">' + precioHTML(m[3]) + '</span>' + cambioHTML(m[2], m[3]) + '</span></button>';
+        }).join('') + '</div>';
+      }
+      cont.innerHTML = h;
+      ponerFotos();
+    });
   }
 
   /* ---------- pintar ---------- */
   function render() {
-    document.querySelectorAll('.modos button').forEach(function (b) {
+    document.querySelectorAll('.modos button[data-modo]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.modo === S.modo));
     });
     document.getElementById('zona-nombre').textContent = S.punto ? lindo(S.punto.nombre) : 'Elegí tu zona';
@@ -609,10 +758,14 @@
     }
     if (S.pantalla === 'detalle' && S.punto && S.porEan[S.ean]) {
       var p = S.porEan[S.ean];
-      ofertas(p.ean).then(function (l) { if (S.pantalla === 'detalle' && S.ean === p.ean) pintarOfertas(p, l); })
+      ofertas(p.ean).then(function (l) { if (S.pantalla === 'detalle' && S.ean === p.ean) { pintarOfertas(p, l); pintarHistoria(p, l); } })
         .catch(function (e) { console.error(e); var c = document.getElementById('ofertas'); if (c) c.innerHTML = '<p class="promo">No pudimos cargar los precios.</p>'; });
     }
     if (S.pantalla === 'lista' && S.punto) pintarCarrito();
+    if (S.pantalla === 'avisos' && S.punto && !S.cargando) pintarMovimientos();
+    var nb = bajaron();
+    var $na = document.getElementById('nav-avisos');
+    if ($na) $na.innerHTML = nb ? '<span class="contador">' + nb + '</span>' : '';
     if (S.pantalla === 'inicio' && S.punto && !S.q && !S.cargando && !S.error) pintarCanasta();
     ponerFotos();
     if (S.animar) {
@@ -683,6 +836,13 @@
       S.lista[e].q = Math.max(0, S.lista[e].q + (a === 'mas' ? 1 : -1));
       if (!S.lista[e].q) delete S.lista[e];
       guardar('cp.lista', S.lista); render();
+    } else if (a === 'seguir') {
+      var ps = S.porEan[b.dataset.ean];
+      if (S.sigo[ps.ean]) delete S.sigo[ps.ean];
+      else S.sigo[ps.ean] = { d: ps.d, precio: precioHoy(ps.ean), fecha: (S.zonasIdx && S.zonasIdx.actualizado) || new Date().toISOString().slice(0, 10) };
+      guardar('cp.sigo', S.sigo); render();
+    } else if (a === 'tab-avisos') {
+      S.avisosTab = b.dataset.tab; pintarMovimientos();
     } else if (a === 'vaciar') {
       if (confirm('¿Vaciar tu ' + palabraLista() + '?')) { S.lista = {}; guardar('cp.lista', S.lista); render(); }
     }
