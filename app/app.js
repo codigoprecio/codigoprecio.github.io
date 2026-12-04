@@ -434,7 +434,7 @@
         .sort(function (a, b) { return a.total - b.total; });
       var tiendas = Object.keys(porCadena);
       var hoy = new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
-      var h = '<div class="ticket"><div class="ticket-cab"><strong>COMPRA MÁS BARATA</strong>' +
+      var h = '<div class="ticket"><div class="ticket-cab"><strong>Tu compra más barata</strong>' +
         '<span class="chico">' + esc(hoy) + ' · ' + esc(S.punto.nombre) + ' · ' +
         (tiendas.length === 1 ? 'todo en un lugar' : 'en ' + tiendas.length + ' comercios') + '</span></div>';
       tiendas.forEach(function (c) {
