@@ -1,0 +1,62 @@
+# Robot diario de Código Precio: baja los precios oficiales, los ordena por zona
+# y publica la app con los datos nuevos en GitHub Pages. Si algo falla, queda la versión de ayer.
+name: Precios del día
+
+on:
+  schedule:
+    - cron: "40 17 * * *"   # 14:40 de Argentina, cuando el gobierno ya subió el archivo del día
+  workflow_dispatch:         # botón para correrlo a mano
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Herramienta para leer zips cortados
+        run: sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools
+
+      - name: Bajar precios (súper y mayoristas)
+        run: python3 -I pipeline/bajar.py trabajo
+
+      - name: Ordenar precios por zona
+        run: python3 -I pipeline/procesar.py sitio/datos trabajo/sepa trabajo/mayorista
+
+      - name: Armar el sitio
+        run: |
+          cp app/index.html app/app.js app/estilos.css sitio/
+          cp trabajo/resumen.json sitio/datos/resumen.json
+          tamano=$(du -sm sitio | cut -f1)
+          echo "El sitio pesa ${tamano} MB"
+          if [ "$tamano" -gt 980 ]; then
+            echo "::error::El sitio pesa ${tamano} MB y GitHub Pages acepta hasta 1 GB"
+            exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  publicar:
+    needs: armar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

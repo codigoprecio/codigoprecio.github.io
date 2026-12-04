@@ -1,0 +1,7 @@
+# datos bajados y procesados: los arma el robot cada día, no se guardan en el repositorio
+datos/
+app/datos/
+trabajo/
+sitio/
+.DS_Store
+__pycache__/
