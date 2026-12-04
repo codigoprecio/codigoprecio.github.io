@@ -91,7 +91,7 @@ jobs:
 
       - name: Armar el sitio
         run: |
-          cp app/index.html app/app.js app/estilos.css sitio/
+          cp app/index.html app/app.js app/estilos.css app/manifest.json app/robots.txt app/sitemap.xml app/*.png sitio/
           cp trabajo/resumen.json sitio/datos/resumen.json
           tamano=$(du -sm sitio | cut -f1)
           echo "El sitio pesa ${tamano} MB"

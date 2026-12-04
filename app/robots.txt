@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /codigo-precio/datos/
+Sitemap: https://oscarmaiani.github.io/codigo-precio/sitemap.xml
