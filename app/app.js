@@ -99,6 +99,35 @@
       return r.json();
     });
   }
+  /* ---------- fotos ----------
+     datos/fotos/p<n>.json: { código: "c814576" } (c = Carrefour, j = Jumbo + número de imagen) */
+  var FOTO_HOST = { c: 'https://carrefourar.vteximg.com.br', j: 'https://jumboargentina.vteximg.com.br' };
+  var fotosBaldes = {};
+  function fotoURL(v, tam) {
+    return FOTO_HOST[v[0]] + '/arquivos/ids/' + v.slice(1) + '-' + tam + '-' + tam + '/p.jpg';
+  }
+  function foto(ean, clase) {
+    return '<span class="foto ' + (clase || '') + '" data-foto="' + esc(ean) + '" aria-hidden="true"></span>';
+  }
+  function ponerFotos() {
+    var lugares = $pantalla.querySelectorAll('[data-foto]:not([data-lista])');
+    lugares.forEach(function (el) {
+      el.setAttribute('data-lista', '1');
+      var ean = el.getAttribute('data-foto'), b = balde(ean, 32);
+      var pr = fotosBaldes[b] || (fotosBaldes[b] = getJSON(DATOS + 'fotos/p' + b + '.json').catch(function () { return {}; }));
+      pr.then(function (d) {
+        var v = d[ean];
+        if (!v || !FOTO_HOST[v[0]]) { el.classList.add('sin'); return; }
+        var img = new Image();
+        img.alt = ''; img.decoding = 'async'; img.loading = 'lazy';
+        img.onload = function () { el.classList.add('con'); };
+        img.onerror = function () { el.classList.add('sin'); img.remove(); };
+        img.src = fotoURL(v, el.classList.contains('foto-grande') ? 500 : 160);
+        el.appendChild(img);
+      });
+    });
+  }
+
   var gastro = function () { return S.modo === 'gastro'; };
   var palabraLista = function () { return gastro() ? 'pedido' : 'lista'; };
 
@@ -302,7 +331,7 @@
     var meta = esc((p.m ? p.m + ' · ' : '') + p.n + (p.n === 1 ? ' comercio' : ' comercios')) +
       (dif >= 5 ? ' · <span class="verde">hasta ' + dif + '% menos</span>' : '');
     return '<button type="button" class="prod" data-accion="ver" data-ean="' + esc(p.ean) + '">' +
-      '<span class="prod-info"><span class="prod-nombre">' + esc(p.d) + '</span>' +
+      foto(p.ean) + '<span class="prod-info"><span class="prod-nombre">' + esc(p.d) + '</span>' +
       '<span class="prod-meta">' + meta + '</span></span>' +
       '<span class="etq"><span class="etq-desde">' + (porBulto ? 'por bulto' : 'desde') + '</span>' +
       '<span class="etq-precio num">' + precioHTML(porKilo ? pu.precio : desde) + '</span>' +
@@ -382,7 +411,7 @@
     var enLista = S.lista[p.ean] ? S.lista[p.ean].q : 0;
     return '<button type="button" class="volver" data-accion="volver">' +
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Volver</button>' +
-      '<div class="ficha"><h1 class="titulo-2">' + esc(p.d) + '</h1>' +
+      foto(p.ean, 'foto-grande') + '<div class="ficha"><h1 class="titulo-2">' + esc(p.d) + '</h1>' +
       '<span class="chico">' + esc([p.m, 'código ' + p.ean].filter(Boolean).join(' · ')) + '</span></div>' +
       '<div id="ofertas"><div class="cargando">Buscando precios…</div></div>' +
       '<button type="button" class="boton boton-negro" data-accion="agregar" data-ean="' + esc(p.ean) + '">' +
@@ -460,7 +489,7 @@
     h += '<div id="carrito"><div class="cargando">Calculando la compra más barata…</div></div>';
     h += '<p class="seccion">Productos · ' + eans.length + '</p><div class="hoja">' + eans.map(function (e) {
       var it = S.lista[e];
-      return '<div class="renglon"><div class="renglon-info"><span class="prod-nombre">' + esc(it.d) + '</span>' +
+      return '<div class="renglon">' + foto(e, 'foto-chica') + '<div class="renglon-info"><span class="prod-nombre">' + esc(it.d) + '</span>' +
         '<span class="chico" id="donde-' + esc(e) + '">…</span></div>' +
         '<div class="cantidad"><button type="button" aria-label="Uno menos" data-accion="menos" data-ean="' + esc(e) + '">−</button>' +
         '<span aria-label="Cantidad">' + it.q + '</span>' +
@@ -585,6 +614,7 @@
     }
     if (S.pantalla === 'lista' && S.punto) pintarCarrito();
     if (S.pantalla === 'inicio' && S.punto && !S.q && !S.cargando && !S.error) pintarCanasta();
+    ponerFotos();
     if (S.animar) {
       $pantalla.classList.remove('entra'); void $pantalla.offsetWidth; $pantalla.classList.add('entra');
       S.animar = false;

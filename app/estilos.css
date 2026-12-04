@@ -86,7 +86,7 @@ p { margin: 0; }
 
 /* ---------- resultados ---------- */
 .hoja { background: var(--blanco); border-radius: var(--r); box-shadow: var(--sombra); overflow: hidden; }
-.prod { width: 100%; text-align: left; background: transparent; border: 0; padding: 16px 18px; display: flex; align-items: center; gap: 16px; position: relative; transition: background .12s; }
+.prod { width: 100%; text-align: left; background: transparent; border: 0; padding: 14px 18px 14px 14px; display: flex; align-items: center; gap: 14px; position: relative; transition: background .12s; }
 .prod + .prod::before, .renglon + .renglon::before, .lugar + .lugar::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 1px; background: var(--linea); }
 .prod:hover { background: #FBFBF9; }
 .prod-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -208,3 +208,13 @@ p { margin: 0; }
 .pronto { align-self: flex-start; font-size: 11px; font-weight: 600; color: var(--gris); background: var(--suave); border-radius: 6px; padding: 2px 7px; margin-bottom: 4px; }
 .cargando { padding: 48px 0; text-align: center; color: var(--gris-2); font-size: 14px; }
 .error { font-size: 14px; background: var(--suave); border-radius: 12px; padding: 12px 14px; color: var(--tinta-2); }
+
+/* fotos de producto: fondo blanco, el producto centrado y sin recortar */
+.foto { flex: none; width: 52px; height: 52px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--linea); position: relative; overflow: hidden; display: grid; place-items: center; }
+.foto img { width: 86%; height: 86%; object-fit: contain; opacity: 0; transition: opacity .25s; mix-blend-mode: multiply; }
+.foto.con img { opacity: 1; }
+.foto.sin::after { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--gris-2); opacity: .45; }
+.foto-chica { width: 40px; height: 40px; border-radius: 10px; }
+.foto-grande { width: 100%; height: 220px; border-radius: var(--r); margin-bottom: 4px; }
+.foto-grande img { width: auto; height: 82%; max-width: 70%; }
+.foto-grande.sin { display: none; }

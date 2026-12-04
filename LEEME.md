@@ -26,3 +26,11 @@ Servidor local `codigo-precio` (puerto 8770) en `.claude/launch.json` de Código
 - Funciona en la Mac con 16 cadenas (la descarga se cortó; faltan las del final del archivo).
 - Sin publicar: Oscar pidió no subir nada hasta tenerlo armado.
 - Los precios NO se pueden actualizar publicando en Netlify (15 créditos por publicación).
+
+## Fotos de los productos
+
+`python3 -I pipeline/fotos.py <carpeta datos> fotos/memoria.json [minutos]` busca la foto de cada
+código de barras en los catálogos web de Carrefour y Jumbo (50 códigos por consulta) y arma
+`datos/fotos/p<n>.json`. Lo ya buscado queda en `fotos/memoria.json`, así cada día solo se buscan
+los productos nuevos. Hoy tiene foto el 54% de todos los productos, el 83% de los que están en
+más de 100 zonas y el 99% de los más comunes.
