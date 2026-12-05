@@ -303,6 +303,17 @@
   }
 
   function vistaZona() {
+    return '' +
+      '<div class="portada"><h1 class="titular">¿Dónde hacés las compras?</h1>' +
+      '<p class="bajada">Te mostramos los precios de los súper y mayoristas que tenés cerca.</p></div>' +
+      '<button type="button" class="boton" data-accion="gps">' + ICONO_PIN + 'Usar mi ubicación</button>' +
+      (S.error ? '<p class="error">' + esc(S.error) + '</p>' : '') +
+      '<label class="buscador">' + ICONO_BUSCAR + '<span class="oculto">Buscar ciudad</span>' +
+      '<input type="search" id="q-zona" placeholder="O escribí tu ciudad o barrio" value="' + esc(S.qZona || '') + '" autocomplete="off"></label>' +
+      '<div id="lugares">' + listaLugares() + '</div>';
+  }
+
+  function listaLugares() {
     var zonas = S.zonasIdx ? S.zonasIdx.zonas : [];
     var nombres = {};
     zonas.forEach(function (z) {
@@ -314,14 +325,7 @@
     var q = norm(S.qZona || '');
     var filtradas = lista.filter(function (x) { return !q || x.otras.indexOf(q) !== -1; })
       .sort(function (a, b) { return b.suc - a.suc; }).slice(0, 30);
-    return '' +
-      '<div class="portada"><h1 class="titular">¿Dónde hacés las compras?</h1>' +
-      '<p class="bajada">Te mostramos los precios de los súper y mayoristas que tenés cerca.</p></div>' +
-      '<button type="button" class="boton" data-accion="gps">' + ICONO_PIN + 'Usar mi ubicación</button>' +
-      (S.error ? '<p class="error">' + esc(S.error) + '</p>' : '') +
-      '<label class="buscador">' + ICONO_BUSCAR + '<span class="oculto">Buscar ciudad</span>' +
-      '<input type="search" id="q-zona" placeholder="O escribí tu ciudad o barrio" value="' + esc(S.qZona || '') + '" autocomplete="off"></label>' +
-      (filtradas.length
+    return (filtradas.length
         ? '<p class="seccion">' + (q ? 'Lugares encontrados' : 'Ciudades con más comercios') + '</p>' +
           '<div class="hoja">' + filtradas.map(function (x) {
             return '<button type="button" class="lugar" data-accion="ciudad" data-id="' + esc(x.z.id) + '">' +
@@ -333,14 +337,20 @@
   function vistaInicio() {
     if (S.cargando) return '<div class="cargando">Cargando los precios de tu zona…</div>';
     if (S.error) return '<p class="error">' + esc(S.error) + '</p><button type="button" class="boton" data-accion="zona">Elegir otra zona</button>';
-    var res = buscar(S.q);
     var h = '<label class="buscador">' + ICONO_BUSCAR +
       '<span class="oculto">Buscar producto</span>' +
       '<input type="search" id="q" placeholder="' + (gastro() ? 'Buscá un insumo: harina, muzzarella…' : 'Buscá: leche, aceite, yerba…') + '" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></label>' +
       '<div class="chips">' + CHIPS[S.modo].map(function (c) {
         return '<button type="button" class="chip" data-accion="chip" data-q="' + esc(c) + '">' + esc(c) + '</button>';
       }).join('') + '</div>';
+    return h + '<div id="resultados">' + cuerpoInicio() + '</div>';
+  }
 
+  // Lo que va debajo del buscador. Se redibuja solo esto mientras se escribe, sin tocar la caja de texto
+  // (si se reemplaza la caja, en el celular se cierra el teclado y se pierden letras).
+  function cuerpoInicio() {
+    var h = '';
+    var res = buscar(S.q);
     if (!S.q) {
       var cadenas = {}, mayoristas = {};
       S.activas.forEach(function (id) {
@@ -869,9 +879,17 @@
     if (ev.target.id === 'q') {
       S.q = ev.target.value;
       clearTimeout(tBuscar);
-      tBuscar = setTimeout(function () { S.foco = true; render(); }, 180);
+      tBuscar = setTimeout(function () {
+        var cont = document.getElementById('resultados');
+        if (!cont || S.pantalla !== 'inicio') { S.foco = true; render(); return; }
+        cont.innerHTML = cuerpoInicio();
+        ponerFotos();
+        if (!S.q) pintarCanasta();
+      }, 180);
     } else if (ev.target.id === 'q-zona') {
-      S.qZona = ev.target.value; S.focoZona = true; render();
+      S.qZona = ev.target.value;
+      var lug = document.getElementById('lugares');
+      if (lug) lug.innerHTML = listaLugares(); else { S.focoZona = true; render(); }
     }
   });
 
