@@ -43,6 +43,7 @@
     lista: leer('cp.lista', {}),
     sigo: leer('cp.sigo', {}),          // productos que la persona sigue: { código: { d, precio, fecha } }
     avisosTab: 'baja',
+    cant: leer('cp.cant', 10),          // gastronómico: para cuántos kg o litros se calcula el precio
     zonasIdx: null,
     activas: [],
     indices: {},
@@ -219,9 +220,9 @@
         // p: [código, nombre, marca, más barato suelto, más caro suelto, cadenas, envase, más barato por bulto]
         var x = mapa[p[0]];
         if (!x) {
-          mapa[p[0]] = { ean: p[0], d: p[1], m: p[2], min: p[3], max: p[4], n: p[5], ref: p[6], bulto: p[7], buscar: norm(p[1] + ' ' + p[2]) };
+          mapa[p[0]] = { ean: p[0], d: p[1], m: p[2], min: p[3], max: p[4], n: p[5], ref: p[6], bulto: p[7], bu: p[8] || null, buscar: norm(p[1] + ' ' + p[2]) };
         } else {
-          x.min = menor(x.min, p[3]); x.max = mayor(x.max, p[4]); x.n = Math.max(x.n, p[5]); x.bulto = menor(x.bulto, p[7]);
+          x.min = menor(x.min, p[3]); x.max = mayor(x.max, p[4]); x.n = Math.max(x.n, p[5]); if (p[7] != null && (x.bulto == null || p[7] < x.bulto)) { x.bulto = p[7]; x.bu = p[8] || null; }
         }
       });
     });
@@ -280,10 +281,9 @@
     res = res.slice(0, MAX_RESULTADOS);
     if (gastro()) {
       // para el negocio importa el precio por kilo o litro: los que no lo tienen van al final
-      res.sort(function (a, b) {
-        var pa = porUnidad(precioDesde(a), a.ref), pb = porUnidad(precioDesde(b), b.ref);
-        return (pa ? pa.precio : Infinity) - (pb ? pb.precio : Infinity);
-      });
+      // ordenado por lo que sale el kilo o litro comprando la cantidad elegida (sueltos o bultos)
+      var kilo = function (p) { var c = paraCantidad(p, S.cant); return c && c.cant ? c.total / c.cant : Infinity; };
+      res.sort(function (a, b) { return kilo(a) - kilo(b); });
     }
     return res;
   }
@@ -351,6 +351,7 @@
   function cuerpoInicio() {
     var h = '';
     var res = buscar(S.q);
+    if (S.q && gastro() && res.length) h += selectorCantidad();
     if (!S.q) {
       var cadenas = {}, mayoristas = {};
       S.activas.forEach(function (id) {
@@ -377,7 +378,36 @@
     return h;
   }
 
+  /* ---------- gastronómico: cuánto sale la cantidad que compra un negocio ----------
+     La lista oficial trae envases chicos (1 kg, 1,5 L); los mayoristas además informan el precio
+     por unidad comprando el bulto (por ejemplo 10 de 1 kg). Con eso se calcula lo que sale
+     llevar 10, 25 o 50 kg: envases sueltos o bultos enteros, lo que sea más barato. */
+  var CANTIDADES = [5, 10, 25, 50];
+  function paraCantidad(p, cant) {
+    if (!p.ref || !p.ref[0]) return null;
+    var envases = Math.ceil(cant / p.ref[0] - 1e-9);
+    var suelto = p.min != null ? { total: p.min * envases, envases: envases, bultos: 0 } : null;
+    var bulto = null;
+    if (p.bulto != null && p.bu) {
+      var nb = Math.ceil(envases / p.bu);
+      bulto = { total: p.bulto * p.bu * nb, envases: nb * p.bu, bultos: nb };
+    } else if (p.bulto != null && p.min == null) {
+      bulto = { total: p.bulto * envases, envases: envases, bultos: 1 };
+    }
+    var r = !suelto ? bulto : (!bulto ? suelto : (bulto.total < suelto.total ? bulto : suelto));
+    if (r) r.cant = Math.round(r.envases * p.ref[0] * 100) / 100;
+    return r;
+  }
+  function cantTexto(c, u) { return String(c).replace('.', ',') + ' ' + u; }
+  function selectorCantidad() {
+    var u = 'kg o L';
+    return '<div class="cantidades"><span class="chico">Para comprar</span>' + CANTIDADES.map(function (c) {
+      return '<button type="button" class="chip' + (S.cant === c ? ' activo' : '') + '" data-accion="cant" data-cant="' + c + '" aria-pressed="' + (S.cant === c) + '">' + c + '</button>';
+    }).join('') + '<span class="chico">' + u + '</span></div>';
+  }
+
   function filaProducto(p) {
+    if (gastro() && p.ref) return filaGastro(p);
     var desde = precioDesde(p);
     var pu = porUnidad(desde, p.ref);
     var techo = mayor(p.max, p.bulto);
@@ -393,6 +423,22 @@
       '<span class="etq-precio num">' + precioHTML(porKilo ? pu.precio : desde) + '</span>' +
       (porKilo ? '<span class="etq-unidad">por ' + pu.unidad + '</span>'
         : (pu ? '<span class="etq-unidad">' + plata(pu.precio) + '/' + pu.unidad + '</span>' : '')) +
+      '</span></button>';
+  }
+
+  function filaGastro(p) {
+    var c = paraCantidad(p, S.cant);
+    var pu = porUnidad(precioDesde(p), p.ref);
+    var como = !c ? '' : c.bultos ? c.bultos + (c.bultos === 1 ? ' bulto' : ' bultos') + (p.bu ? ' de ' + p.bu + ' × ' + cantTexto(p.ref[0], p.ref[1]) : '')
+      : c.envases + ' × ' + cantTexto(p.ref[0], p.ref[1]);
+    var meta = esc((p.m ? p.m + ' · ' : '') + p.n + (p.n === 1 ? ' comercio' : ' comercios')) +
+      (pu ? ' · ' + plata(pu.precio) + '/' + pu.unidad : '');
+    return '<button type="button" class="prod" data-accion="ver" data-ean="' + esc(p.ean) + '">' +
+      foto(p.ean) + '<span class="prod-info"><span class="prod-nombre">' + esc(p.d) + '</span>' +
+      '<span class="prod-meta">' + meta + '</span></span>' +
+      '<span class="etq"><span class="etq-desde">' + (c ? cantTexto(c.cant, p.ref[1]) : 'desde') + '</span>' +
+      '<span class="etq-precio num">' + precioHTML(c ? c.total : precioDesde(p)) + '</span>' +
+      (c ? '<span class="etq-unidad">' + esc(como) + '</span>' : '') +
       '</span></button>';
   }
 
@@ -541,6 +587,15 @@
     return [o.sucursal, o.dir].filter(Boolean).join(' · ') + (o.dist != null ? ' · a ' + distTexto(o.dist) : '');
   }
 
+  // gastronómico: lo que sale en ese comercio la cantidad elegida
+  function totalOferta(o, p) {
+    if (!gastro() || !p.ref || !p.ref[0]) return '';
+    var env = Math.ceil(S.cant / p.ref[0] - 1e-9), t, como;
+    if (o.bulto > 1) { var nb = Math.ceil(env / o.bulto); t = o.precio * o.bulto * nb; como = nb + (nb === 1 ? ' bulto' : ' bultos') + ' de ' + o.bulto; }
+    else { t = o.precio * env; como = env + ' × ' + cantTexto(p.ref[0], p.ref[1]); }
+    return '<br><b>' + S.cant + ' ' + p.ref[1] + ': ' + plata(t) + '</b> (' + como + ')';
+  }
+
   function corredor(o, p, min, max, gana) {
     var ancho = max > min ? 30 + 70 * (o.precio - min) / (max - min) : 100;
     return '<div class="corredor' + (gana ? ' gana' : '') + '">' +
@@ -548,7 +603,7 @@
       '<span class="corredor-precio num">' + precioHTML(o.precio) + '</span>' +
       '<span class="corredor-donde">' + esc(dondeTexto(o)) +
       (o.bulto > 1 ? ' · bulto de ' + o.bulto + ' (' + plata(o.precio * o.bulto) + ')' : '') +
-      (o.promo ? '<br><b>Promo:</b> ' + esc(o.promo) : '') + '</span>' +
+      (o.promo ? '<br><b>Promo:</b> ' + esc(o.promo) : '') + totalOferta(o, p) + '</span>' +
       '<span class="corredor-dif">' + (gana ? 'el más barato' : '+' + plata(o.precio - min)) + '</span>' +
       '<span class="barra" aria-hidden="true"><i style="width:' + ancho.toFixed(1) + '%"></i></span>' +
       '</div>';
@@ -570,7 +625,7 @@
       '<div class="ganador-fila"><div style="display:flex;flex-direction:column;gap:5px;min-width:0">' +
       '<span class="ganador-cadena">' + esc(g.nombre) + '</span>' +
       (g.mayorista ? '<span>' + TAG_MAY + (g.bulto > 1 ? ' <span class="chico">bulto de ' + g.bulto + '</span>' : '') + '</span>' : '') +
-      '<span class="chico">' + esc(dondeTexto(g)) + '</span>' +
+      '<span class="chico">' + esc(dondeTexto(g)) + totalOferta(g, p).replace(/<br>/g, ' · ').replace(/<\/?b>/g, '') + '</span>' +
       (g.promo ? '<span class="promo"><b>Promo:</b> ' + esc(g.promo) + '</span>' : '') +
       '</div><div class="etq">' +
       (g.promo && g.lista > g.precio ? '<span class="etq-desde" style="text-decoration:line-through">' + plata(g.lista) + '</span>' : '') +
@@ -578,7 +633,9 @@
       (g.bulto > 1 ? '<span class="etq-unidad">c/u por bulto</span>' : (pu ? '<span class="etq-unidad">' + plata(pu.precio) + '/' + pu.unidad + '</span>' : '')) +
       '</div></div>' +
       (arriba.length > 1 && max > min
-        ? '<p class="ahorro">Hasta <strong>' + plata(max - min) + ' menos</strong> que en ' + esc(peor.nombre) +
+        ? '<p class="ahorro">' + (gastro() && p.ref && p.ref[0]
+            ? 'Para ' + S.cant + ' ' + p.ref[1] + ' gastás <strong>' + plata((max - min) * Math.ceil(S.cant / p.ref[0] - 1e-9)) + ' menos</strong> que en ' + esc(peor.nombre)
+            : 'Hasta <strong>' + plata(max - min) + ' menos</strong> que en ' + esc(peor.nombre)) +
           ' (' + Math.round((max - min) / max * 100) + '% de diferencia).</p>'
         : '') +
       '</div>';
@@ -862,6 +919,10 @@
       if (S.sigo[ps.ean]) delete S.sigo[ps.ean];
       else S.sigo[ps.ean] = { d: ps.d, precio: precioHoy(ps.ean), fecha: (S.zonasIdx && S.zonasIdx.actualizado) || new Date().toISOString().slice(0, 10) };
       guardar('cp.sigo', S.sigo); render();
+    } else if (a === 'cant') {
+      S.cant = +b.dataset.cant; guardar('cp.cant', S.cant);
+      var rs = document.getElementById('resultados');
+      if (rs) { rs.innerHTML = cuerpoInicio(); ponerFotos(); } else render();
     } else if (a === 'tab-avisos') {
       S.avisosTab = b.dataset.tab; pintarMovimientos();
     } else if (a === 'vaciar') {

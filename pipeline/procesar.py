@@ -422,13 +422,13 @@ def main():
             ref = p["ref"]
             # se compra por unidad: súper, o mayorista que vende suelto
             sueltas = [o[1] for o in ofertas if len(o) < 4 or o[3] <= 1]
-            bultos = [o[1] for o in ofertas if len(o) >= 4 and o[3] > 1]
+            bultos = sorted((o[1], o[3]) for o in ofertas if len(o) >= 4 and o[3] > 1)
             # índice liviano: código, nombre, marca, más barato suelto, más caro suelto, cuántas cadenas,
-            # envase, más barato comprando por bulto
+            # envase, más barato comprando por bulto (precio por unidad), unidades de ese bulto
             productos.append([ean, p["d"], p["m"],
                               min(sueltas) if sueltas else None, max(sueltas) if sueltas else None,
                               len(ofertas), [round(ref[0], 4), ref[1]] if ref else None,
-                              min(bultos) if bultos else None])
+                              bultos[0][0] if bultos else None, bultos[0][1] if bultos else None])
             baldes[balde(ean)][ean] = ofertas
         # los que están en más cadenas primero
         productos.sort(key=lambda x: -x[5])

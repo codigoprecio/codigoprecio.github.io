@@ -236,3 +236,9 @@ p { margin: 0; }
 .grafico-punto.baja { background: var(--verde); }
 .grafico-pie { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris); }
 .grafico .fuente { margin: 0; }
+
+/* gastronómico: para cuántos kg o litros */
+.cantidades { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+.cantidades .chip { min-width: 44px; height: 34px; padding: 0 12px; }
+.cantidades .chip.activo { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+.cantidades .chico:first-child { margin-right: 4px; }
