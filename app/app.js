@@ -183,8 +183,10 @@
     return getJSON(DATOS + 'zonas.json').then(function (d) {
       S.zonasIdx = d;
       var f = new Date(d.actualizado + 'T12:00:00');
-      document.getElementById('actualizado').textContent =
-        'Precios de hoy · ' + f.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
+      S.datosDeHoy = f.toDateString() === new Date().toDateString();
+      var dia = f.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
+      // el robot trae los precios a la tarde: a la mañana todavía se ven los de ayer, y no hay que decir "de hoy"
+      document.getElementById('actualizado').textContent = (S.datosDeHoy ? 'Precios de hoy · ' : 'Precios del ') + dia;
       return d;
     });
   }
@@ -299,7 +301,7 @@
     if (n == null || isNaN(n)) return '—';
     var ent = Math.floor(n + 1e-9), c = Math.round((n - ent) * 100);
     if (c === 100) { ent++; c = 0; }
-    return '$' + fmt0.format(ent) + (c ? '<sup>' + (c < 10 ? '0' : '') + c + '</sup>' : '');
+    return '$' + fmt0.format(ent) + (c ? '<sup>,' + (c < 10 ? '0' : '') + c + '</sup>' : '');
   }
 
   function vistaZona() {
@@ -363,7 +365,7 @@
       });
       var nombres = Object.keys(cadenas).sort();
       h += '<div class="portada"><h1 class="titular">' + (gastro() ? 'Tus insumos,<br>al mejor precio.' : '¿Qué tenés<br>que comprar?') + '</h1>' +
-        '<p class="bajada"><strong>' + fmt0.format(S.prods.length) + ' productos</strong> con precio de hoy en ' + nombres.length +
+        '<p class="bajada"><strong>' + fmt0.format(S.prods.length) + ' productos</strong> con precio ' + (S.datosDeHoy ? 'de hoy' : 'actualizado') + ' en ' + nombres.length +
         ' comercios cerca de ' + esc(lindo(S.punto.nombre)) + '.' +
         (gastro() ? ' Ordenados por precio por kilo o litro, con mayoristas.' : '') + '</p></div>' +
         '<div id="canasta">' + esqueletoCanasta() + '</div>';

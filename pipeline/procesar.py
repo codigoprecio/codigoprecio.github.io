@@ -80,6 +80,18 @@ def sin_tildes(s):
     return "".join(ch for ch in t if unicodedata.category(ch) != "Mn" and ch.isalnum())
 
 
+def direccion(calle, numero):
+    # algunas cadenas ya ponen el número dentro de la calle ("San Juan 3330" + "3330")
+    calle, numero = limpio(calle), limpio(numero)
+    if numero and calle.split()[-1:] == [numero]:
+        numero = ""
+    return titulo(f"{calle} {numero}".strip())
+
+
+def acentos(s):
+    return sum(1 for ch in unicodedata.normalize("NFD", s) if unicodedata.category(ch) == "Mn")
+
+
 def titulo(s):
     s = limpio(s)
     letras = [ch for ch in s if ch.isalpha()]
@@ -169,7 +181,7 @@ def procesar_cadena(ruta, db, sucursales_global):
             "cadena": cad,
             "nombre": titulo(s.get("sucursales_nombre")),
             "tipo": limpio(s.get("sucursales_tipo")),
-            "dir": titulo(f"{limpio(s.get('sucursales_calle'))} {limpio(s.get('sucursales_numero'))}"),
+            "dir": direccion(s.get("sucursales_calle"), s.get("sucursales_numero")),
             "localidad": titulo(s.get("sucursales_localidad")),
             "provincia": PROVINCIAS.get(limpio(s.get("sucursales_provincia")), limpio(s.get("sucursales_provincia"))),
             "lat": round(lat, 5), "lon": round(lon, 5),
@@ -382,6 +394,14 @@ def main():
 
     print("Escribiendo zonas…")
     celdas = [r[0] for r in db.execute("SELECT DISTINCT celda FROM precios")]
+    # la misma ciudad escrita de varias formas ("Cordoba" y "Córdoba"): usar la que tiene tildes
+    formas = defaultdict(Counter)
+    for s in sucursales.values():
+        formas[(sin_tildes(s["localidad"]), s["provincia"])][s["localidad"]] += 1
+    mejor_forma = {k: (k[1] if k[0] == sin_tildes(k[1]) else max(c, key=lambda f: (acentos(f), c[f])))
+                   for k, c in formas.items()}
+    for s in sucursales.values():
+        s["localidad"] = mejor_forma[(sin_tildes(s["localidad"]), s["provincia"])]
     suc_por_celda = defaultdict(dict)
     for sid, s in sucursales.items():
         suc_por_celda[s["celda"]][sid] = s
